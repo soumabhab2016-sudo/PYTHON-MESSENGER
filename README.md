@@ -6,5 +6,5 @@ python pythonmessenger.py
 
 Currently works on Debian-based distros, Windows (winget), Mac.
 
-Install Python before installing.
+Install Python before installing this program.
 
