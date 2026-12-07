@@ -37,7 +37,8 @@ def run_priv(cmd):
     subprocess.run(cmd, check=False)
 
 
-def setup_os_and_pip():
+def setup_os_deps():
+    # Python is already running this script, so only install missing non-Python OS tools.
     os_kind = detect_os()
     print(f"[setup] Detected OS: {os_kind}")
 
@@ -47,57 +48,43 @@ def setup_os_and_pip():
                 "winget", "install", "--id", "Gyan.FFmpeg", "-e",
                 "--accept-source-agreements", "--accept-package-agreements",
             ])
-        if not shutil.which("python") and shutil.which("winget"):
-            run_priv([
-                "winget", "install", "--id", "Python.Python.3.13", "-e",
-                "--accept-source-agreements", "--accept-package-agreements",
-            ])
 
     elif os_kind == "termux":
         if shutil.which("pkg"):
-            run_priv(["pkg", "install", "-y", "python", "python-pip", "ffmpeg", "termux-api"])
+            run_priv(["pkg", "install", "-y", "ffmpeg", "termux-api"])
 
     elif os_kind == "linux":
         if shutil.which("apt-get"):
             run_priv(["sudo", "apt-get", "update"])
-            run_priv(["sudo", "apt-get", "install", "-y", "python3", "python3-pip", "python3-tk", "ffmpeg"])
+            run_priv(["sudo", "apt-get", "install", "-y", "python3-tk", "ffmpeg"])
         elif shutil.which("pacman"):
-            run_priv(["sudo", "pacman", "-Sy", "--noconfirm", "python", "python-pip", "tk", "ffmpeg"])
+            run_priv(["sudo", "pacman", "-Sy", "--noconfirm", "tk", "ffmpeg"])
         elif shutil.which("dnf"):
-            run_priv(["sudo", "dnf", "install", "-y", "python3", "python3-pip", "python3-tkinter", "ffmpeg"])
+            run_priv(["sudo", "dnf", "install", "-y", "python3-tkinter", "ffmpeg"])
         elif shutil.which("apk"):
-            run_priv(["sudo", "apk", "add", "--no-cache", "python3", "py3-pip", "ffmpeg"])
+            run_priv(["sudo", "apk", "add", "--no-cache", "ffmpeg"])
 
     elif os_kind == "macos":
         if shutil.which("brew"):
-            run_priv(["brew", "install", "python", "python-tk", "ffmpeg"])
-
-    pip_cmd = [sys.executable, "-m", "pip", "install"] + ALL_DEPS
-    print("[setup] Installing pip packages:", " ".join(ALL_DEPS))
-    res = subprocess.run(pip_cmd, check=False)
-    if res.returncode != 0 and os_kind in ("linux", "termux", "macos"):
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--break-system-packages"] + ALL_DEPS,
-            check=False,
-        )
+            run_priv(["brew", "install", "python-tk", "ffmpeg"])
 
 
 class CustomInstall(install):
     def run(self):
-        setup_os_and_pip()
+        setup_os_deps()
         super().run()
 
 
 class CustomDevelop(develop):
     def run(self):
-        setup_os_and_pip()
+        setup_os_deps()
         super().run()
 
 
 setup(
     name="p2p-lan-suite",
     version="1.4.0",
-    description="Cross-platform P2P LAN suite with single-file OS & pip setup, CLI, group chat & calls, MP3 voice notes, and files.",
+    description="Cross-platform P2P LAN suite with OS & pip setup, CLI, group chat & calls, MP3 voice notes, and files.",
     py_modules=["p2p_cli", "p2p_gui"],
     python_requires=">=3.8",
     install_requires=ALL_DEPS,
