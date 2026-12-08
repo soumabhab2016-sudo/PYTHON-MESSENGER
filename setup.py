@@ -4,10 +4,16 @@ import shutil
 import subprocess
 import sys
 
-ALL_DEPS = [
+DESKTOP_PIP_DEPS = [
     "sounddevice>=0.4.6",
     "numpy>=1.24.0",
     "opencv-python>=4.8.0",
+    "pillow>=10.0.0",
+    "ffmpeg-python>=0.2.0",
+]
+
+# Keep Termux lightweight so pip doesn't stall compiling C/C++ packages
+TERMUX_PIP_DEPS = [
     "pillow>=10.0.0",
     "ffmpeg-python>=0.2.0",
 ]
@@ -72,7 +78,8 @@ def install_os_tools(os_kind):
 
     elif os_kind == "termux":
         if shutil.which("pkg"):
-            run_cmd(["pkg", "install", "-y", "ffmpeg", "termux-api"])
+            run_cmd(["pkg", "install", "-y", "ffmpeg"])
+            run_cmd(["pkg", "install", "-y", "termux-api"])
 
     elif os_kind == "linux":
         if shutil.which("apt-get"):
@@ -100,6 +107,12 @@ def pip_available():
     return chk.returncode == 0
 
 
+def get_pip_deps_for_os(os_kind):
+    if os_kind == "termux":
+        return TERMUX_PIP_DEPS
+    return DESKTOP_PIP_DEPS
+
+
 def install_pip_deps(os_kind):
     if not pip_available():
         print("[setup] pip is not available in this Python environment.")
@@ -109,11 +122,12 @@ def install_pip_deps(os_kind):
             print("[setup] Try: sudo apt-get install -y python3-pip")
         return
 
-    cmd = [sys.executable, "-m", "pip", "install"] + ALL_DEPS
-    print("[setup] Installing pip packages:", " ".join(ALL_DEPS))
+    deps = get_pip_deps_for_os(os_kind)
+    cmd = [sys.executable, "-m", "pip", "install"] + deps
+    print("[setup] Installing pip packages:", " ".join(deps))
     rc = run_cmd(cmd)
     if rc != 0 and os_kind in ("linux", "termux", "macos"):
-        run_cmd([sys.executable, "-m", "pip", "install", "--break-system-packages"] + ALL_DEPS)
+        run_cmd([sys.executable, "-m", "pip", "install", "--break-system-packages"] + deps)
 
 
 def move_messenger_to_os_home(os_kind, script_name="pythonmessenger.py"):
