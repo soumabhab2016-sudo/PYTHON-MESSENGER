@@ -1,3 +1,4 @@
+import array
 import io
 import json
 import math
@@ -39,6 +40,63 @@ GROUPS_FILE = os.path.join(BASE_DIR, "p2p_groups.json")
 STATE_FILE = os.path.join(BASE_DIR, "p2p_state.json")
 
 
+def is_phone_device():
+    env = os.environ
+    if any(k in env for k in ("ANDROID_ROOT", "ANDROID_DATA", "TERMUX_VERSION")):
+        return True
+    prefix = env.get("PREFIX", "").lower()
+    if "com.termux" in prefix:
+        return True
+    plat = platform.platform().lower()
+    if "android" in plat or "iphone" in plat or "ios" in plat:
+        return True
+    return False
+
+
+IS_TERMUX = is_phone_device()
+HAS_DISPLAY = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")) or (
+    platform.system().lower() == "windows"
+)
+HAS_FFMPEG = shutil.which("ffmpeg") is not None
+
+# Desktop-preferred modules (kept optional so Termux skips heavy source builds)
+try:
+    import numpy as np
+    HAS_NUMPY = True
+except ImportError:
+    np = None
+    HAS_NUMPY = False
+
+try:
+    import sounddevice as sd
+    HAS_SOUNDDEVICE = HAS_NUMPY and not IS_TERMUX
+except ImportError:
+    sd = None
+    HAS_SOUNDDEVICE = False
+
+try:
+    import cv2
+    HAS_CV2 = not IS_TERMUX
+except ImportError:
+    cv2 = None
+    HAS_CV2 = False
+
+try:
+    from PIL import Image, ImageTk
+    HAS_PIL = True
+except ImportError:
+    Image = None
+    ImageTk = None
+    HAS_PIL = False
+
+try:
+    import tkinter as tk
+    HAS_TK = HAS_DISPLAY and not IS_TERMUX
+except ImportError:
+    tk = None
+    HAS_TK = False
+
+
 def load_json_dict(path):
     if not os.path.exists(path):
         return {}
@@ -58,19 +116,6 @@ def save_json_dict(path, data):
         os.replace(tmp_path, path)
     except OSError:
         pass
-
-
-def is_phone_device():
-    env = os.environ
-    if any(k in env for k in ("ANDROID_ROOT", "ANDROID_DATA", "TERMUX_VERSION")):
-        return True
-    prefix = env.get("PREFIX", "").lower()
-    if "com.termux" in prefix:
-        return True
-    plat = platform.platform().lower()
-    if "android" in plat or "iphone" in plat or "ios" in plat:
-        return True
-    return False
 
 
 def ring_phone(caller_label):
@@ -265,4 +310,12 @@ class P2PCliSuite:
         return pid
 
     def _write_auto_log(self):
-        with self
+        with self.entries_lock:
+            lines = list(self.entries)
+        try:
+            with open(AUTO_LOG_FILE, "w", encoding="utf-8") as f:
+                f.write(f"Session start ({self.my_id}): {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+                for line in lines:
+                    f.write(f"{line}\n")
+        except OSError:
+            pass
